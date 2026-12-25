@@ -14,6 +14,9 @@ public sealed record CursorSettings
 
     public double CursorSize { get; init; } = 1.0;
 
+    // Older profiles have only CursorSize. The UI initializes both sliders from it.
+    public double? StaticCursorSize { get; init; }
+
     public string AccentColor { get; init; } = "#70F6D2";
 
     public string RightClickColor { get; init; } = "#FF987A";
@@ -88,6 +91,9 @@ public sealed record CursorSettings
                 : CursorSize,
             0.5,
             3.0),
+        StaticCursorSize = StaticCursorSize is double size && double.IsFinite(size)
+            ? Math.Clamp(size, 0.5, 3.0)
+            : null,
         TransitionSpeed = Math.Clamp(TransitionSpeed, 1, 30),
         VelocityStretchStrength = Math.Clamp(VelocityStretchStrength, 0, 5.0),
         InertiaSpeed = Math.Clamp(InertiaSpeed, 1, 30),

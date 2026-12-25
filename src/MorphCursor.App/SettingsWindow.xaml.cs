@@ -267,6 +267,7 @@ public partial class SettingsWindow : Window
         FinderZoomBox.SelectedIndex = settings.FinderZoom - 2;
         FinderElasticityBox.SelectedIndex = settings.FinderElasticity - 1;
         CursorSizeSlider.Value = settings.CursorSize;
+        StaticCursorSizeSlider.Value = settings.StaticCursorSize ?? settings.CursorSize;
         StretchSlider.Value = settings.VelocityStretchStrength;
         InertiaSpeedSlider.Value = settings.InertiaSpeed;
         TransitionSlider.Value = settings.TransitionSpeed;
@@ -555,6 +556,7 @@ public partial class SettingsWindow : Window
             RefreshRate = (int)Math.Round(RefreshRateSlider.Value),
             FollowFrequency = ((FollowProfile)FollowBox.SelectedValue).Frequency,
             CursorSize = CursorSizeSlider.Value,
+            StaticCursorSize = StaticCursorSizeSlider.Value,
             VelocityStretchStrength = StretchSlider.Value,
             InertiaSpeed = InertiaSpeedSlider.Value,
             TransitionSpeed = TransitionSlider.Value,
@@ -587,6 +589,7 @@ public partial class SettingsWindow : Window
     {
         RefreshRateValue.Text = $"{RefreshRateSlider.Value:0} Hz";
         CursorSizeValue.Text = $"{CursorSizeSlider.Value:0.00}×";
+        StaticCursorSizeValue.Text = $"{StaticCursorSizeSlider.Value:0.00}×";
         StretchValue.Text = $"{StretchSlider.Value:0.00}×";
         InertiaSpeedValue.Text = $"{InertiaSpeedSlider.Value:0.0}";
         TransitionValue.Text = $"{TransitionSlider.Value:0.0}";

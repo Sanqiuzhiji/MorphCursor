@@ -187,7 +187,7 @@ internal sealed class SystemCursorModeService : IDisposable
             var systemDpi = key.SystemDpi;
             var accent = ParseColor(settings.AccentColor);
             var canvasSize = SystemCursorScale.ResolveCanvasSize(
-                settings.CursorSize,
+                key.StaticCursorSize,
                 systemDpi);
 
             try
@@ -500,7 +500,7 @@ internal sealed class SystemCursorModeService : IDisposable
 
         var accent = ParseColor(settings.AccentColor);
         var canvasSize = SystemCursorScale.ResolveCanvasSize(
-            settings.CursorSize,
+            key.StaticCursorSize,
             key.SystemDpi);
         Directory.CreateDirectory(SecureCursorDirectory);
 
@@ -589,7 +589,7 @@ internal sealed class SystemCursorModeService : IDisposable
             settings.LinkStyle,
             settings.AccentColor,
             settings.StrokeWidth,
-            settings.CursorSize,
+            settings.StaticCursorSize ?? settings.CursorSize,
             systemDpi);
     }
 
@@ -1248,7 +1248,7 @@ internal sealed class SystemCursorModeService : IDisposable
         LinkCursorStyle LinkStyle,
         string AccentColor,
         double StrokeWidth,
-        double CursorSize,
+        double StaticCursorSize,
         uint SystemDpi);
 
     private sealed record CursorSchemeSnapshot(

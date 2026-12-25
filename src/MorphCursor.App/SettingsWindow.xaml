@@ -440,14 +440,15 @@
                     </Grid>
                     <Grid x:Name="AppearancePane" Grid.Row="1">
                         <Grid.RowDefinitions>
-                            <RowDefinition Height="70"/>
-                            <RowDefinition Height="50"/>
-                            <RowDefinition Height="56"/>
-                            <RowDefinition Height="56"/>
+                            <RowDefinition Height="58"/>
+                            <RowDefinition Height="42"/>
+                            <RowDefinition Height="52"/>
+                            <RowDefinition Height="52"/>
                             <RowDefinition Height="*" MinHeight="7"/>
-                            <RowDefinition Height="56"/>
                             <RowDefinition Height="48"/>
-                            <RowDefinition Height="48"/>
+                            <RowDefinition Height="44"/>
+                            <RowDefinition Height="44"/>
+                            <RowDefinition Height="44"/>
                         </Grid.RowDefinitions>
                         <TextBlock Grid.Row="0" Text="链接指针样式" VerticalAlignment="Center"/>
                         <ListBox Grid.Row="0" x:Name="LinkStyleBox" VerticalAlignment="Center" HorizontalAlignment="Right" Width="274" Height="38" SelectionChanged="LinkStyleBox_OnSelectionChanged" AutomationProperties.Name="链接样式">
@@ -503,7 +504,7 @@
                             <TextBlock Text="尺寸与描边" Style="{StaticResource Heading}"/>
                         </Border>
 
-                        <Grid Grid.Row="6" Height="52" VerticalAlignment="Center">
+                        <Grid Grid.Row="6" Height="44" VerticalAlignment="Center">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="118"/>
                                 <ColumnDefinition Width="*"/>
@@ -516,7 +517,20 @@
                             </Border>
                         </Grid>
 
-                        <Grid Grid.Row="7" Height="52" VerticalAlignment="Center">
+                        <Grid Grid.Row="7" Height="44" VerticalAlignment="Center">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="118"/>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="82"/>
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Text="静态指针大小" VerticalAlignment="Center"/>
+                            <Slider x:Name="StaticCursorSizeSlider" AutomationProperties.Name="静态指针大小" Grid.Column="1" Minimum="0.5" Maximum="3" TickFrequency="0.01" SmallChange="0.01" ToolTip="调整任务栏、开始菜单等界面的静态指针大小，不影响桌面动画。" ValueChanged="AnyControl_OnChanged"/>
+                            <Border Grid.Column="2" HorizontalAlignment="Right" Width="70" Height="30" CornerRadius="7" Background="#EFEFE9">
+                                <TextBlock x:Name="StaticCursorSizeValue" FontFamily="Segoe UI" VerticalAlignment="Center" HorizontalAlignment="Center" FontSize="13" FontWeight="SemiBold" Foreground="#3D5348"/>
+                            </Border>
+                        </Grid>
+
+                        <Grid Grid.Row="8" Height="44" VerticalAlignment="Center">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="118"/>
                                 <ColumnDefinition Width="*"/>
