@@ -134,7 +134,7 @@ public sealed class PointerSample : FrameworkElement
         dc.PushTransform(new TranslateTransform(ActualWidth / 2, ActualHeight / 2));
         dc.PushTransform(new ScaleTransform(scale, scale));
         dc.PushTransform(new TranslateTransform(-cx, -cy));
-        _surface.RenderContent(dc);
+        _surface.RenderForBenchmark(dc);
         dc.Pop();
         dc.Pop();
         dc.Pop();

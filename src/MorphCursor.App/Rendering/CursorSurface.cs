@@ -67,19 +67,14 @@ internal sealed class CursorSurface : FrameworkElement
     private static readonly Pen StarHalo = Freeze(new Pen(new SolidColorBrush(Color.FromArgb(180,255,253,221)), .36)
         { LineJoin = PenLineJoin.Round });
 
-    internal void DrawStars(DrawingContext dc, double before = double.PositiveInfinity,
-        double after = double.PositiveInfinity)
+    private void DrawStars(DrawingContext dc)
     {
         foreach (var star in _stars.Visible)
         {
             var transform = Matrix.Identity;
             transform.Scale(star.Radius,star.Radius);
             transform.Rotate(star.Angle);
-            // The native cursor has a finite bitmap. Keep the glints inside
-            // it independently of the pointer, so they cannot change its zoom.
-            var margin = star.Radius * 1.5 + 2;
-            double Fit(double x) => Math.Clamp(x, Math.Min(0, margin - before), Math.Max(0, after - margin));
-            transform.Translate(_position.X + Fit(star.Offset.X), _position.Y + Fit(star.Offset.Y));
+            transform.Translate(_position.X + star.Offset.X, _position.Y + star.Offset.Y);
             dc.PushOpacity(star.Opacity);
             dc.PushTransform(new MatrixTransform(transform));
             var shape = star.Style == 0 ? StarShape : GlintShape;
@@ -161,11 +156,10 @@ internal sealed class CursorSurface : FrameworkElement
         _settings = settings.Normalize();
         if (_settings.LeftButtonAnimation == ButtonAnimation.None)
             _forbiddenShakeRemaining = 0;
-        var colors = CursorColors.Resolve(_settings);
-        _accent = (Color)ColorConverter.ConvertFromString(colors.Fill);
+        _accent = (Color)ColorConverter.ConvertFromString(_settings.AccentColor);
         _rightClick = (Color)ColorConverter.ConvertFromString(
             _settings.RightClickColor);
-        BuildResources((Color)ColorConverter.ConvertFromString(colors.Outline));
+        BuildResources();
 
         InvalidateVisual();
     }
@@ -299,16 +293,12 @@ internal sealed class CursorSurface : FrameworkElement
         RenderContent(drawingContext);
     }
 
-    // A new native slot starts with its own shape, never a half-completed
-    // transition that belonged to the previous slot.
-    internal void ResetNativeFrame(CursorState state)
+    internal void RenderForBenchmark(DrawingContext drawingContext)
     {
-        SetVisible(false);
-        _previousState = _state = state;
-        _transitionProgress = 1;
+        RenderContent(drawingContext);
     }
 
-    internal void RenderContent(DrawingContext drawingContext, bool includeStars = true)
+    private void RenderContent(DrawingContext drawingContext)
     {
         if (_settings.ShowDiagnostics)
         {
@@ -322,7 +312,7 @@ internal sealed class CursorSurface : FrameworkElement
 
         if (_finder.Active)
         {
-            if (includeStars) DrawStars(drawingContext);
+            DrawStars(drawingContext);
             var tip = HasInsetTip ? _settings.CursorSize : 0;
             var transform = Matrix.Identity;
             transform.Translate(-tip, -tip);
@@ -2200,7 +2190,7 @@ internal sealed class CursorSurface : FrameworkElement
         context.DrawText(formatted, new Point(24, 21));
     }
 
-    private void BuildResources(Color outline)
+    private void BuildResources()
     {
         _accentBrush = Freeze(new SolidColorBrush(_accent));
         _opaqueAccentBrush = Freeze(new SolidColorBrush(
@@ -2255,7 +2245,7 @@ internal sealed class CursorSurface : FrameworkElement
             LineJoin = PenLineJoin.Round
         });
         _outlinePen = Freeze(new Pen(
-            new SolidColorBrush(outline),
+            new SolidColorBrush(Color.FromArgb(225, 10, 15, 20)),
             _settings.StrokeWidth + 2.2)
         {
             StartLineCap = PenLineCap.Round,

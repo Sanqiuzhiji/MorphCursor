@@ -48,7 +48,6 @@ public partial class OverlayWindow : Window
 
     private bool _pointerOverProtectedShell;
     private volatile bool _altTabHeld;
-    private volatile nint _foreground;
     private bool _resetFollowOnResume = true;
     private bool _pointerOverElevatedWindow;
     private bool _fullscreenYieldActive;
@@ -76,9 +75,6 @@ public partial class OverlayWindow : Window
     public event Action<bool, bool, uint>? ProtectedShellChanged;
 
     public event Action<bool>? FullscreenYieldChanged;
-
-    internal Func<CursorSnapshot, long, float, FinderFrame, bool>? UpdateShellFrame { get; init; }
-    internal Func<bool>? CanAnimateShell { get; init; }
 
     public bool IsEmergencyHotkeyRegistered { get; private set; }
 
@@ -270,12 +266,6 @@ public partial class OverlayWindow : Window
         }
     }
 
-    internal void RefreshShell()
-    {
-        _hasLastSnapshot = false;
-        WakeFromIdle();
-    }
-
     private void WakeFromIdle()
     {
         if (_isPaused || !_isIdle)
@@ -315,7 +305,6 @@ public partial class OverlayWindow : Window
             {
                 var inputChanged =
                     AltTabHeld() != _altTabHeld ||
-                    NativeMethods.GetForegroundWindow() != _foreground ||
                     !_hasLastSnapshot ||
                     !SnapshotsEqual(probe, _lastSnapshot);
                 var periodicEnvCheckDue =
@@ -410,7 +399,6 @@ public partial class OverlayWindow : Window
 
         if (!_tracker.TryGetSnapshot(out var snapshot))
         {
-            if (_pointerOverProtectedShell) UpdateShellFrame?.Invoke(default, now, deltaSeconds, FinderFrame.Rest);
             StopFinder();
             Surface.SetVisible(false);
             _resetFollowOnResume = true;
@@ -424,18 +412,15 @@ public partial class OverlayWindow : Window
             !SnapshotsEqual(snapshot, _lastSnapshot);
 
         var switching = AltTabHeld();
-        var foreground = NativeMethods.GetForegroundWindow();
-        var focusChanged = switching != _altTabHeld || foreground != _foreground;
-        if (focusChanged || now - _lastProtectedShellCheckTicks >= Stopwatch.Frequency / 60)
+        if (switching != _altTabHeld || now - _lastProtectedShellCheckTicks >= Stopwatch.Frequency / 60)
         {
             _altTabHeld = switching;
-            _foreground = foreground;
             var protectedShell =
                 ProtectedShellDetector.Detect(
                     (int)Math.Round(snapshot.ScreenX),
                     (int)Math.Round(snapshot.ScreenY),
                     _windowHandle);
-            if (switching || ProtectedShellDetector.IsSystemOverlayForeground(foreground))
+            if (switching || ProtectedShellDetector.IsTaskSwitcherForeground())
                 protectedShell = protectedShell with { IsProtected = true };
             if (protectedShell.IsProtected != _pointerOverProtectedShell ||
                 protectedShell.IsElevated != _pointerOverElevatedWindow ||
@@ -455,7 +440,7 @@ public partial class OverlayWindow : Window
         }
 
         if ((_settings.PauseInFullscreen || _settings.FinderEnabled) &&
-            (focusChanged || now - _lastFullscreenCheckTicks >= Stopwatch.Frequency / 10))
+            now - _lastFullscreenCheckTicks >= Stopwatch.Frequency / 10)
         {
             var settingsHandle = _ownSettingsWindowHandleProvider?.Invoke() ?? nint.Zero;
             _fullscreenDetected = FullscreenDetector.IsFullscreenForegroundActive(
@@ -477,38 +462,14 @@ public partial class OverlayWindow : Window
             return;
         }
 
-        var drawOverlay = snapshot.IsVisible && CursorVisibilityPolicy.ShouldRenderOverlay(
-            snapshot.State, _settings.ShellCursorFallback, _pointerOverProtectedShell,
-            _pointerOverElevatedWindow, _settings.PauseInFullscreen && _fullscreenYieldActive);
-        var shellMotion = !drawOverlay && _pointerOverProtectedShell &&
-            ShellCursorAnimator.Slot(snapshot) != 0 && CanAnimateShell?.Invoke() == true;
-
-        // Keep one trajectory in monitor DIPs. Crossing a popup boundary must
-        // not discard the reversals that happened just before entering it.
-        var target = new Vector2(
-            (float)snapshot.ScreenX,
-            (float)snapshot.ScreenY);
-        var (dpiScaleX, dpiScaleY) = ResolveMonitorDpiScale((int)target.X, (int)target.Y);
-        bool down = snapshot.IsLeftButtonDown || snapshot.IsRightButtonDown || snapshot.IsMiddleButtonDown ||
-            (_settings.FinderEnabled && (NativeMethods.GetAsyncKeyState(NativeMethods.VkXButton1) < 0 ||
-                NativeMethods.GetAsyncKeyState(NativeMethods.VkXButton2) < 0));
-        var wasFinding = _finder.Frame.Active;
-        var wasRetracting = _finder.Frame.Retracting;
-        var pressed = _interruptPending || down;
-        _interruptPending = false;
-        var finding = _finder.Step(target, elapsed, dpiScaleX, _settings,
-            blocked: _fullscreenDetected || !snapshot.IsVisible ||
-                (!drawOverlay && !shellMotion), pressed: pressed);
-        if (wasFinding != finding.Active || wasRetracting != finding.Retracting)
-            _interrupt.Listen(finding.Active && !finding.Retracting ? _windowHandle : 0);
-        if (wasFinding && !finding.Active)
+        if (!snapshot.IsVisible || !CursorVisibilityPolicy.ShouldRenderOverlay(
+                snapshot.State,
+                _settings.ShellCursorFallback,
+                _pointerOverProtectedShell,
+                _pointerOverElevatedWindow,
+                _settings.PauseInFullscreen && _fullscreenYieldActive))
         {
-            _motion.Reset(target);
-            if (wasRetracting || pressed) Surface.CancelFinder();
-        }
-
-        if (!drawOverlay)
-        {
+            StopFinder();
             Surface.SetVisible(false);
             _resetFollowOnResume = true;
             _lastSnapshot = snapshot;
@@ -516,10 +477,8 @@ public partial class OverlayWindow : Window
             _previousLeftDown = snapshot.IsLeftButtonDown;
             _previousRightDown = snapshot.IsRightButtonDown;
             _previousMiddleDown = snapshot.IsMiddleButtonDown;
-            var animating = _pointerOverProtectedShell &&
-                UpdateShellFrame?.Invoke(snapshot, now, deltaSeconds, finding) == true;
             RecordUpdateTime(frameStart);
-            TryTransitionToIdle(now, inputChanged && shellMotion, !animating && !finding.Active);
+            TryTransitionToIdle(now, inputChanged: false, canSleep: true);
             return;
         }
 
@@ -529,10 +488,31 @@ public partial class OverlayWindow : Window
             _lastTopmostTicks = now;
         }
 
+        var target = new Vector2(
+            (float)snapshot.ScreenX,
+            (float)snapshot.ScreenY);
         if (_resetFollowOnResume)
         {
             _motion.Reset(target);
             _resetFollowOnResume = false;
+        }
+
+        var (dpiScaleX, dpiScaleY) = ResolveMonitorDpiScale((int)target.X, (int)target.Y);
+        bool down = snapshot.IsLeftButtonDown || snapshot.IsRightButtonDown || snapshot.IsMiddleButtonDown ||
+            (_settings.FinderEnabled && (NativeMethods.GetAsyncKeyState(NativeMethods.VkXButton1) < 0 ||
+                NativeMethods.GetAsyncKeyState(NativeMethods.VkXButton2) < 0));
+        var wasFinding = _finder.Frame.Active;
+        var wasRetracting = _finder.Frame.Retracting;
+        var pressed = _interruptPending || down;
+        _interruptPending = false;
+        var finding = _finder.Step(target, elapsed, dpiScaleX, _settings,
+            blocked: _fullscreenDetected || _pointerOverProtectedShell || _altTabHeld, pressed: pressed);
+        if (wasFinding != finding.Active || wasRetracting != finding.Retracting)
+            _interrupt.Listen(finding.Active && !finding.Retracting ? _windowHandle : 0);
+        if (wasFinding && !finding.Active)
+        {
+            _motion.Reset(target);
+            if (wasRetracting || pressed) Surface.CancelFinder();
         }
 
         var leftRising = snapshot.IsLeftButtonDown && !_previousLeftDown;

@@ -108,7 +108,7 @@ public sealed class FinderSample : FrameworkElement
     {
         base.OnRender(context);
         context.PushTransform(new TranslateTransform(ActualWidth / 2, ActualHeight / 2));
-        _surface.RenderContent(context);
+        _surface.RenderForBenchmark(context);
         context.Pop();
     }
 }

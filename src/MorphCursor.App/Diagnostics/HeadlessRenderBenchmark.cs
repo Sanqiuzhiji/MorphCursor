@@ -68,7 +68,7 @@ internal static class HeadlessRenderBenchmark
                     updateMilliseconds: 0);
                 using (var drawingContext = visual.RenderOpen())
                 {
-                    surface.RenderContent(drawingContext);
+                    surface.RenderForBenchmark(drawingContext);
                 }
 
                 target.Render(visual);
